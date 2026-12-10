@@ -432,12 +432,22 @@ export async function triggerPortfolioUpdate(force = false, threshold = null, ty
       `Total Net Worth: ₹${(result.summary.totalMarketValue / 10000000).toFixed(2)} Cr`,
       `Total Invested Amount: ₹${result.summary.totalInvestedValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`,
       'Asset-wise Current/Market Value:',
-      ...result.rows.map(row => `${row.assetType}: ₹${row.marketValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`)
+      ...result.rows.map(row => `${row.assetType}: ₹${row.marketValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`),
+      '======================'
     ];
 
     let telegramBody = `${portfolioSummaryLines.join('\n')}\n\nEquity P&L: ₹${totalProfit.toLocaleString('en-IN', { maximumFractionDigits: 0 })} (${profitPercent.toFixed(1)}%) ${dayStr}`;
     telegramBody += `\nStocks: ${stockProfit.toLocaleString('en-IN', { maximumFractionDigits: 0 })} (${stockProfitPercent.toFixed(1)}%) ${stockDayStr}`;
     telegramBody += `\nETF: ${etfProfit.toLocaleString('en-IN', { maximumFractionDigits: 0 })} (${etfProfitPercent.toFixed(1)}%) ${etfDayStr}`;
+
+    const activeIpoHoldings = (result.stockHoldings || []).filter(
+      holding => String(holding.accountType || '').toUpperCase() === 'IPO'
+    );
+    const activeIpoProfit = activeIpoHoldings.reduce((total, holding) => total + holding.profit, 0);
+    telegramBody += `\n\n======================\nIPO (Active): ₹${activeIpoProfit.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+    activeIpoHoldings.forEach(holding => {
+      telegramBody += `\n${holding.stockName}: ₹${holding.profit.toLocaleString('en-IN', { maximumFractionDigits: 0 })} (${holding.profitPercent.toFixed(1)}%)`;
+    });
 
     if (highProfitRegularStocks.length > 0) {
       const highProfitHeader = `\n🔥 High Profit% (${highProfitRegularStocks.length}):`;
@@ -495,6 +505,8 @@ export async function triggerPortfolioUpdate(force = false, threshold = null, ty
     } catch (e) {
       console.error('[Notification] Error fetching bonus actions:', e);
     }
+
+    mobileBody = telegramBody;
 
     const payload = {
       title: 'Mehta Wealth Update',
