@@ -69,7 +69,37 @@ const initializeZerodhaScheduler = () => {
         timezone: "Asia/Kolkata"
     });
 
-    logger.info('Zerodha scheduler successfully initialized: 8:00 AM IST daily');
+    // Re-initiate token generation every 15 minutes for each account whose
+    // stored token is missing or whose updated_at date is not today in IST.
+    cron.schedule('*/15 * * * *', async () => {
+        const accounts = ['PM', 'PDM', 'PSM'];
+        logger.info('Checking Zerodha tokens for stale accounts...');
+
+        for (const account of accounts) {
+            try {
+                await tokenManager.loadTokenFromDB(account);
+                const isValid = tokenManager.isTokenUpdatedToday(account);
+
+                if (isValid) {
+                    logger.debug(`Zerodha token for ${account} is already updated today.`);
+                    continue;
+                }
+
+                logger.warn(`Zerodha token for ${account} is stale or missing. Initiating refresh...`);
+                await tokenManager.refreshAccessToken(account);
+                logger.info(`Zerodha token refresh completed for stale account ${account}`);
+                await logEmitter.logScriptRun('zerodha_stale_token_refresh', 'success', null, 'system');
+            } catch (error) {
+                logger.error(`Stale-token refresh failed for ${account}: ${error.message}`, error);
+                await logEmitter.logScriptRun('zerodha_stale_token_refresh', 'failed', error.message, 'system');
+            }
+        }
+    }, {
+        scheduled: true,
+        timezone: "Asia/Kolkata"
+    });
+
+    logger.info('Zerodha scheduler successfully initialized: daily refresh at 8:00 AM IST and stale-token recovery every 15 minutes');
 };
 
 export default initializeZerodhaScheduler;

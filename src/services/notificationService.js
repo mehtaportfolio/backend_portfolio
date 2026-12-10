@@ -27,6 +27,13 @@ const initWebPush = () => {
 // Call once at startup
 initWebPush();
 
+const formatCompactRupees = (value) => {
+  const absoluteValue = Math.abs(value);
+  if (absoluteValue >= 10000000) return `₹${(value / 10000000).toFixed(2)} Cr`;
+  if (absoluteValue >= 100000) return `₹${(value / 100000).toFixed(2)} L`;
+  return `₹${(value / 1000).toFixed(2)} K`;
+};
+
 /**
  * Send Telegram Alert
  * @param {object} payload - Notification data
@@ -430,9 +437,9 @@ export async function triggerPortfolioUpdate(force = false, threshold = null, ty
 
     const portfolioSummaryLines = [
       `Total Net Worth: ₹${(result.summary.totalMarketValue / 10000000).toFixed(2)} Cr`,
-      `Total Invested Amount: ₹${result.summary.totalInvestedValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`,
+      `Total Invested Amount: ${formatCompactRupees(result.summary.totalInvestedValue)}`,
       'Asset-wise Current/Market Value:',
-      ...result.rows.map(row => `${row.assetType}: ₹${row.marketValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`),
+      ...result.rows.map(row => `${row.assetType}: ${formatCompactRupees(row.marketValue)}`),
       '======================'
     ];
 

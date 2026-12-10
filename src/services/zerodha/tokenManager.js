@@ -37,13 +37,32 @@ class ZerodhaTokenManager {
      */
     isTokenValid() {
         if (!this.tokenData || !this.tokenData.access_token) return false;
+        return this.isTokenUpdatedToday();
+    }
+
+    /**
+     * Checks the token date in the Zerodha IST timezone.
+     * A token is stale if updated_at is missing or has a date other than today in IST.
+     */
+    isTokenUpdatedToday(accountId = null) {
+        if (!this.tokenData || !this.tokenData.updated_at) return false;
+        if (accountId && this.tokenData.account_id !== accountId) return false;
+
+        const dateKey = (date) => {
+            const parts = new Intl.DateTimeFormat('en-US', {
+                timeZone: 'Asia/Kolkata',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            }).formatToParts(date);
+            const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+            return `${values.year}-${values.month}-${values.day}`;
+        };
 
         const updatedAt = new Date(this.tokenData.updated_at);
-        const now = new Date();
+        if (Number.isNaN(updatedAt.getTime())) return false;
 
-        // Zerodha tokens expire daily at 6 AM next day.
-        // We consider it valid if it was updated today.
-        return updatedAt.toDateString() === now.toDateString();
+        return dateKey(updatedAt) === dateKey(new Date());
     }
 
     /**
@@ -120,10 +139,12 @@ class ZerodhaTokenManager {
     async saveTokenToDB(tokenData) {
         try {
             // Delete existing tokens for this account to keep the table clean
-            await supabase
+            const { error: deleteError } = await supabase
                 .from('zerodha_tokens')
                 .delete()
                 .eq('account_id', tokenData.account_id);
+
+            if (deleteError) throw deleteError;
 
             // Insert new token
             const { error } = await supabase
@@ -135,6 +156,7 @@ class ZerodhaTokenManager {
             logger.info(`Zerodha token for ${tokenData.account_id} saved to Supabase (old tokens cleared)`);
         } catch (error) {
             logger.error('Error saving token to Supabase', error);
+            throw error;
         }
     }
 }
