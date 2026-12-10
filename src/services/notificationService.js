@@ -428,14 +428,20 @@ export async function triggerPortfolioUpdate(force = false, threshold = null, ty
     mobileBody += `\nStocks: ${stockProfit.toLocaleString('en-IN', { maximumFractionDigits: 0 })} (${stockProfitPercent.toFixed(1)}%) ${stockDayStr}`;
     mobileBody += `\nETF: ${etfProfit.toLocaleString('en-IN', { maximumFractionDigits: 0 })} (${etfProfitPercent.toFixed(1)}%) ${etfDayStr}`;
 
-    let telegramBody = `Equity P&L: ₹${totalProfit.toLocaleString('en-IN', { maximumFractionDigits: 0 })} (${profitPercent.toFixed(1)}%) ${dayStr}`;
+    const portfolioSummaryLines = [
+      `Total Net Worth: ₹${(result.summary.totalMarketValue / 10000000).toFixed(2)} Cr`,
+      `Total Invested Amount: ₹${result.summary.totalInvestedValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`,
+      'Asset-wise Current/Market Value:',
+      ...result.rows.map(row => `${row.assetType}: ₹${row.marketValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`)
+    ];
+
+    let telegramBody = `${portfolioSummaryLines.join('\n')}\n\nEquity P&L: ₹${totalProfit.toLocaleString('en-IN', { maximumFractionDigits: 0 })} (${profitPercent.toFixed(1)}%) ${dayStr}`;
     telegramBody += `\nStocks: ${stockProfit.toLocaleString('en-IN', { maximumFractionDigits: 0 })} (${stockProfitPercent.toFixed(1)}%) ${stockDayStr}`;
     telegramBody += `\nETF: ${etfProfit.toLocaleString('en-IN', { maximumFractionDigits: 0 })} (${etfProfitPercent.toFixed(1)}%) ${etfDayStr}`;
 
     if (highProfitRegularStocks.length > 0) {
       const highProfitHeader = `\n🔥 High Profit% (${highProfitRegularStocks.length}):`;
       mobileBody += highProfitHeader;
-      telegramBody += `\n\n${highProfitHeader.trim()}`;
       
       sortedAccountKeys.forEach(accountKey => {
         const stocks = highProfitByAccountCombination.get(accountKey);
@@ -443,12 +449,10 @@ export async function triggerPortfolioUpdate(force = false, threshold = null, ty
         stocks.sort((a, b) => b.profitPercent - a.profitPercent);
         
         mobileBody += `\nAccount Name ${accountKey}`;
-        telegramBody += `\n\nAccount Name ${accountKey}`;
         
         stocks.forEach(s => {
           const line = `\n• ${s.stockName}: ${s.profitPercent.toFixed(0)}% (C:${formatPrice(s.cmp)}, A:${formatPrice(s.avgBuyPrice)})`;
           mobileBody += line;
-          telegramBody += line;
         });
       });
     }
